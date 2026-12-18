@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Grafo de Relaciones - Famosos Argentinos</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- D3.js v7 -->
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background-color: #020617; /* slate-950 */
+      color: #f8fafc;
+      font-family: 'Inter', sans-serif;
+    }
+    svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+    svg:active {
+      cursor: grabbing;
+    }
+    .node-label {
+      pointer-events: none;
+      user-select: none;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9), 0 0 3px rgba(0, 0, 0, 0.9);
+    }
+    /* Custom scrollbar for side panel */
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 h-screen w-screen relative overflow-hidden">
+
+  <!-- Contenedor del Grafo -->
+  <div id="graph-container" class="w-full h-full relative">
+    <svg id="network-svg"></svg>
+  </div>
+
+  <!-- Barra Superior Flotante: Título, Buscador y Controles -->
+  <header class="absolute top-3 left-3 right-3 sm:top-4 sm:left-4 sm:right-auto z-20 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3 pointer-events-none">
+    <div class="bg-zinc-900/90 backdrop-blur-md border border-zinc-800 rounded-2xl px-4 py-2.5 shadow-xl pointer-events-auto flex items-center justify-between gap-4">
+      <div>
+        <h1 class="text-sm sm:text-base font-bold tracking-tight text-white flex items-center gap-2">
+          <span class="inline-block w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse"></span>
+          Red de Relaciones
+        </h1>
+        <p class="text-[11px] text-zinc-400">Famosos Argentinos • <span id="stats-badge">0 nodos, 0 vínculos</span></p>
+      </div>
+    </div>
+
+    <div class="bg-zinc-900/90 backdrop-blur-md border border-zinc-800 rounded-2xl p-1.5 shadow-xl pointer-events-auto flex items-center gap-1.5">
+      <div class="relative flex-1 sm:w-52">
+        <svg class="w-4 h-4 text-zinc-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z" />
+        </svg>
+        <input
+          id="search-input"
+          type="text"
+          placeholder="Buscar famoso..."
+          autocomplete="off"
+          class="w-full bg-zinc-950/80 text-xs sm:text-sm text-zinc-100 placeholder-zinc-500 border border-zinc-800 rounded-xl pl-8 pr-7 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500 transition"
+        />
+        <button id="clear-search" class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-200 text-xs p-0.5" title="Limpiar búsqueda">✕</button>
+      </div>
+      <button
+        id="reset-btn"
+        class="bg-zinc-800 hover:bg-zinc-700 active:scale-95 text-zinc-100 text-xs font-medium px-3 py-1.5 rounded-xl transition flex items-center gap-1.5 border border-zinc-700/60"
+        title="Centrar y resetear vista"
+      >
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0
