@@ -1,105 +1,656 @@
 <!DOCTYPE html>
 <html lang="es" class="dark">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Grafo de Relaciones - Famosos Argentinos</title>
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- D3.js v7 -->
-  <script src="https://d3js.org/d3.v7.min.js"></script>
-  <!-- Google Fonts: Inter -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'sans-serif'],
-          },
-        },
-      },
-    };
-  </script>
-  <style>
-    body {
-      margin: 0;
-      padding: 0;
-      overflow: hidden;
-      background-color: #020617; /* slate-950 */
-      color: #f8fafc;
-      font-family: 'Inter', sans-serif;
-    }
-    svg {
-      display: block;
-      width: 100%;
-      height: 100%;
-      cursor: grab;
-    }
-    svg:active {
-      cursor: grabbing;
-    }
-    .node-label {
-      pointer-events: none;
-      user-select: none;
-      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9), 0 0 3px rgba(0, 0, 0, 0.9);
-    }
-    /* Custom scrollbar for side panel */
-    ::-webkit-scrollbar {
-      width: 6px;
-    }
-    ::-webkit-scrollbar-track {
-      background: #0f172a;
-    }
-    ::-webkit-scrollbar-thumb {
-      background: #334155;
-      border-radius: 9999px;
-    }
-    ::-webkit-scrollbar-thumb:hover {
-      background: #475569;
-    }
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Red de Relaciones - Famosos Argentinos</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- D3.js v7 -->
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        /* Custom scrollbar for side panel */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(24, 24, 27, 0.5);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(82, 82, 91, 0.8);
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(113, 113, 122, 1);
+        }
+        /* SVG Node and Link transitions */
+        .node circle {
+            transition: stroke 0.2s ease, stroke-width 0.2s ease, opacity 0.3s ease;
+        }
+        .node text {
+            transition: opacity 0.3s ease, fill 0.2s ease;
+            pointer-events: none;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.9), 0 0 8px rgba(0, 0, 0, 0.8);
+        }
+        .link {
+            transition: opacity 0.3s ease, stroke-width 0.2s ease;
+            cursor: pointer;
+        }
+        .link-hit-area {
+            stroke: transparent;
+            stroke-width: 14px;
+            cursor: pointer;
+        }
+        .dimmed {
+            opacity: 0.12 !important;
+        }
+        .glass-panel {
+            background: rgba(24, 24, 27, 0.82);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+        }
+    </style>
 </head>
 <body class="bg-slate-950 text-slate-100 h-screen w-screen relative overflow-hidden">
 
-  <!-- Contenedor del Grafo -->
-  <div id="graph-container" class="w-full h-full relative">
-    <svg id="network-svg"></svg>
-  </div>
+    <!-- Main SVG Canvas -->
+    <div id="graph-container" class="w-full h-full cursor-grab active:cursor-grabbing"></div>
 
-  <!-- Barra Superior Flotante: Título, Buscador y Controles -->
-  <header class="absolute top-3 left-3 right-3 sm:top-4 sm:left-4 sm:right-auto z-20 flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3 pointer-events-none">
-    <div class="bg-zinc-900/90 backdrop-blur-md border border-zinc-800 rounded-2xl px-4 py-2.5 shadow-xl pointer-events-auto flex items-center justify-between gap-4">
-      <div>
-        <h1 class="text-sm sm:text-base font-bold tracking-tight text-white flex items-center gap-2">
-          <span class="inline-block w-2.5 h-2.5 rounded-full bg-rose-500 animate-pulse"></span>
-          Red de Relaciones
-        </h1>
-        <p class="text-[11px] text-zinc-400">Famosos Argentinos • <span id="stats-badge">0 nodos, 0 vínculos</span></p>
-      </div>
+    <!-- Top Header / Search Bar -->
+    <header class="fixed top-4 left-4 right-4 sm:right-auto z-20 flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pointer-events-none">
+        <div class="glass-panel border border-zinc-800 rounded-2xl px-4 py-3 shadow-2xl pointer-events-auto flex items-center gap-3">
+            <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-rose-500 via-purple-500 to-blue-500 flex items-center justify-center shadow-lg shrink-0">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="18" cy="5" r="3"></circle>
+                    <circle cx="6" cy="12" r="3"></circle>
+                    <circle cx="18" cy="19" r="3"></circle>
+                    <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+                    <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+                </svg>
+            </div>
+            <div>
+                <h1 class="text-sm sm:text-base font-bold tracking-tight text-white leading-tight">Red de Relaciones</h1>
+                <p class="text-[11px] text-zinc-400">Farándula Argentina • Grafo Interactivo</p>
+            </div>
+        </div>
+
+        <!-- Search Box -->
+        <div class="relative pointer-events-auto w-full sm:w-64">
+            <div class="glass-panel border border-zinc-800 rounded-xl flex items-center px-3 py-2 shadow-xl focus-within:border-zinc-500 transition-colors">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-zinc-400 mr-2 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <input type="text" id="search-input" placeholder="Buscar famoso..." autocomplete="off"
+                    class="bg-transparent text-sm text-white placeholder-zinc-500 focus:outline-none w-full">
+                <button id="clear-search" class="hidden text-zinc-400 hover:text-white ml-1">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <!-- Autocomplete Dropdown -->
+            <ul id="search-results" class="hidden absolute top-full left-0 right-0 mt-1.5 glass-panel border border-zinc-800 rounded-xl shadow-2xl max-h-60 overflow-y-auto py-1 z-30"></ul>
+        </div>
+    </header>
+
+    <!-- Floating Controls & Interactive Legend (Bottom Left) -->
+    <div class="fixed bottom-4 left-4 z-20 flex flex-col gap-2.5 max-w-[calc(100vw-2rem)]">
+        <!-- Legend Filter -->
+        <div class="glass-panel border border-zinc-800 rounded-2xl p-3 shadow-2xl">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-2 flex items-center justify-between gap-4">
+                <span>Filtrar por vínculo</span>
+                <span class="text-[10px] font-normal text-zinc-500 lowercase">(clic para ocultar)</span>
+            </div>
+            <div class="flex flex-wrap gap-2" id="legend-container">
+                <button data-type="Matrimonio" class="legend-btn flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-zinc-800/80 border border-rose-500/40 text-xs font-medium text-white hover:bg-zinc-700/80 transition-all">
+                    <span class="w-4 h-1 rounded-full bg-[#e11d48]"></span>
+                    <span>Matrimonio</span>
+                </button>
+                <button data-type="Pareja" class="legend-btn flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-zinc-800/80 border border-blue-500/40 text-xs font-medium text-white hover:bg-zinc-700/80 transition-all">
+                    <span class="w-4 h-0.5 rounded-full bg-[#3b82f6]"></span>
+                    <span>Pareja</span>
+                </button>
+                <button data-type="Romance" class="legend-btn flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-zinc-800/80 border border-purple-500/40 text-xs font-medium text-white hover:bg-zinc-700/80 transition-all">
+                    <span class="w-4 h-0 border-t-2 border-dashed border-[#a855f7]"></span>
+                    <span>Romance</span>
+                </button>
+                <button data-type="Affaire" class="legend-btn flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-zinc-800/80 border border-amber-500/40 text-xs font-medium text-white hover:bg-zinc-700/80 transition-all">
+                    <span class="w-4 h-0 border-t-2 border-dotted border-[#f59e0b]"></span>
+                    <span>Affaire</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Quick Action Buttons -->
+        <div class="flex items-center gap-2">
+            <button id="reset-view-btn" class="glass-panel border border-zinc-800 hover:border-zinc-600 rounded-xl px-3 py-2 text-xs font-medium text-zinc-200 hover:text-white shadow-xl flex items-center gap-1.5 transition-all">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                    <path d="M3 3v5h5"></path>
+                </svg>
+                Centrar vista
+            </button>
+            <div class="glass-panel border border-zinc-800 rounded-xl px-3 py-2 text-[11px] text-zinc-400 shadow-xl hidden sm:block">
+                Arrastrá nodos • Rueda para zoom • Clic para detalles
+            </div>
+        </div>
     </div>
 
-    <div class="bg-zinc-900/90 backdrop-blur-md border border-zinc-800 rounded-2xl p-1.5 shadow-xl pointer-events-auto flex items-center gap-1.5">
-      <div class="relative flex-1 sm:w-52">
-        <svg class="w-4 h-4 text-zinc-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z" />
-        </svg>
-        <input
-          id="search-input"
-          type="text"
-          placeholder="Buscar famoso..."
-          autocomplete="off"
-          class="w-full bg-zinc-950/80 text-xs sm:text-sm text-zinc-100 placeholder-zinc-500 border border-zinc-800 rounded-xl pl-8 pr-7 py-1.5 focus:outline-none focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500 transition"
-        />
-        <button id="clear-search" class="hidden absolute right-2 top-1/2 -translate-y-1/2 text-zinc-500 hover:text-zinc-200 text-xs p-0.5" title="Limpiar búsqueda">✕</button>
-      </div>
-      <button
-        id="reset-btn"
-        class="bg-zinc-800 hover:bg-zinc-700 active:scale-95 text-zinc-100 text-xs font-medium px-3 py-1.5 rounded-xl transition flex items-center gap-1.5 border border-zinc-700/60"
-        title="Centrar y resetear vista"
-      >
-        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0
+    <!-- Side Details Panel (Right) -->
+    <aside id="detail-panel" class="fixed top-4 right-4 bottom-4 w-80 max-w-[calc(100vw-2rem)] glass-panel border border-zinc-800 rounded-2xl shadow-2xl z-30 transform translate-x-[120%] transition-transform duration-300 flex flex-col overflow-hidden">
+        <div class="p-4 border-b border-zinc-800 flex items-start justify-between gap-2 bg-zinc-900/60">
+            <div>
+                <span id="panel-badge" class="inline-block px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider mb-1.5 bg-zinc-800 text-zinc-300">Detalle</span>
+                <h2 id="panel-title" class="text-lg font-bold text-white leading-snug">Título</h2>
+                <p id="panel-subtitle" class="text-xs text-zinc-400 mt-0.5">Subtítulo</p>
+            </div>
+            <button id="close-panel-btn" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+            </button>
+        </div>
+        <div id="panel-content" class="p-4 overflow-y-auto flex-1 space-y-4 text-sm">
+            <!-- Dynamic content injected here -->
+        </div>
+    </aside>
+
+    <!-- Floating Hover Tooltip -->
+    <div id="tooltip" class="fixed pointer-events-none z-40 hidden glass-panel border border-zinc-700/80 rounded-xl px-3 py-2 shadow-2xl max-w-xs text-xs transition-opacity duration-150"></div>
+
+    <script>
+        // --- 1. DATA DEFINITION ---
+        const rawEdges = [
+            { source: "Wanda Nara", target: "Maxi López", type: "Matrimonio", period: "2008–2013", notes: "3 hijos: Valentino, Constantino y Benedicto" },
+            { source: "Wanda Nara", target: "Mauro Icardi", type: "Matrimonio", period: "2014–2026", notes: "2 hijas: Francesca e Isabella; divorcio en 2026" },
+            { source: "Wanda Nara", target: "L-Gante", type: "Pareja", period: "2024–2025", notes: "Oficializado en noviembre de 2024" },
+            { source: "Wanda Nara", target: "Martín Migueles", type: "Pareja", period: "2026–actualidad", notes: "Empresario; actual pareja" },
+            { source: "Wanda Nara", target: "Cristian \"Ogro\" Fabbiani", type: "Romance", period: "Pre-2008", notes: "Relación previa a Maxi López" },
+            { source: "Wanda Nara", target: "Álvaro Navia", type: "Affaire", period: "Pre-2008", notes: "Vínculo fugaz" },
+            { source: "Maxi López", target: "Daniela Christiansson", type: "Pareja", period: "2014–actualidad", notes: "2 hijos: Elle y Lando" },
+            { source: "Mauro Icardi", target: "China Suárez", type: "Pareja", period: "2021 / 2025–actualidad", notes: "Affaire en el Wandagate 2021; pareja desde 2024/2025; esperan su 1er hijo" },
+            { source: "China Suárez", target: "Nicolás \"Tacho\" Riera", type: "Pareja", period: "2007–2010", notes: "Casi Ángeles" },
+            { source: "China Suárez", target: "Nacho Viale", type: "Pareja", period: "2010–2012", notes: "Nieto de Mirtha Legrand" },
+            { source: "China Suárez", target: "Nicolás Cabré", type: "Pareja", period: "2012–2013", notes: "Los Únicos; tuvieron a Rufina" },
+            { source: "China Suárez", target: "David Bisbal", type: "Pareja", period: "2014–2015", notes: "Videoclip" },
+            { source: "China Suárez", target: "Benjamín Vicuña", type: "Pareja", period: "2015–2021", notes: "El hilo rojo; Magnolia y Amancio" },
+            { source: "China Suárez", target: "Nicolás Furtado", type: "Affaire", period: "2021", notes: "Pleno Wandagate" },
+            { source: "China Suárez", target: "Rusherking", type: "Pareja", period: "2022–2023", notes: "Trapero" },
+            { source: "Benjamín Vicuña", target: "Pampita", type: "Pareja", period: "2005–2015", notes: "4 hijos: Blanca, Bautista, Beltrán y Benicio" },
+            { source: "Pampita", target: "Martín Barrantes", type: "Matrimonio", period: "2002–2004", notes: "Primer matrimonio" },
+            { source: "Pampita", target: "Juan \"Pico\" Mónaco", type: "Pareja", period: "2016–2018", notes: "Extenista" },
+            { source: "Pampita", target: "Pablo \"Polito\" Pieres", type: "Romance", period: "2018", notes: "Polista" },
+            { source: "Pampita", target: "Roberto García Moritán", type: "Matrimonio", period: "2019–2024", notes: "1 hija: Ana" },
+            { source: "Pampita", target: "Martín Pepa", type: "Pareja", period: "2024–actualidad", notes: "Polista; reconciliados en 2026" },
+            { source: "Roberto García Moritán", target: "Milagros Brito", type: "Matrimonio", period: "Pre-2019", notes: "2 hijos: Santino y Delfina" },
+            { source: "Milagros Brito", target: "Lisandro Borges", type: "Pareja", period: "-", notes: "1 hija: Asia" },
+            { source: "Milagros Brito", target: "Agustín Caviglia", type: "Pareja", period: "-", notes: "1 hija: Francesca" },
+            { source: "Nicolás Cabré", target: "Sabrina Carballo", type: "Romance", period: "2000", notes: "Vínculo fugaz" },
+            { source: "Nicolás Cabré", target: "Celeste Cid", type: "Pareja", period: "2000–2003", notes: "Casi tres años" },
+            { source: "Nicolás Cabré", target: "Agustina Córdova", type: "Romance", period: "2003", notes: "Vínculo breve" },
+            { source: "Nicolás Cabré", target: "Marcela Kloosterboer", type: "Romance", period: "2003", notes: "Son Amores" },
+            { source: "Nicolás Cabré", target: "Agustina Cherri", type: "Pareja", period: "2003–2004", notes: "Son Amores" },
+            { source: "Nicolás Cabré", target: "Rocío Guirao Díaz", type: "Romance", period: "2004–2005", notes: "Confirmado por terceros" },
+            { source: "Nicolás Cabré", target: "Florencia Torrente", type: "Pareja", period: "2005–2008", notes: "Hija de Araceli González" },
+            { source: "Nicolás Cabré", target: "Soledad Fandiño", type: "Pareja", period: "2008–2011", notes: "Convivencia y compromiso" },
+            { source: "Nicolás Cabré", target: "Romina Gaetani", type: "Affaire", period: "2009–2010", notes: "Botineras" },
+            { source: "Nicolás Cabré", target: "Eugenia Tobal", type: "Matrimonio", period: "2011–2012", notes: "Único casamiento hasta 2025" },
+            { source: "Nicolás Cabré", target: "Sofía \"Pelusita\" Savoy", type: "Romance", period: "2014", notes: "Bailarina" },
+            { source: "Nicolás Cabré", target: "Josefina Silveyra", type: "Pareja", period: "2016–2018", notes: "Cantante" },
+            { source: "Nicolás Cabré", target: "Laurita Fernández", type: "Pareja", period: "2018–2021", notes: "Sugar / Departamento de soltero" },
+            { source: "Nicolás Cabré", target: "Rocío Pardo", type: "Matrimonio", period: "2024–actualidad", notes: "Casados en diciembre de 2025" },
+            { source: "Soledad Fandiño", target: "Nicolás Furtado", type: "Affaire", period: "Pre-2021", notes: "Rumor negado" }
+        ];
+
+        // Visual styling per relationship type
+        const typeStyles = {
+            "Matrimonio": { color: "#e11d48", width: 3.5, dash: "none", badgeClass: "bg-rose-500/20 text-rose-300 border border-rose-500/30" },
+            "Pareja":     { color: "#3b82f6", width: 2.2, dash: "none", badgeClass: "bg-blue-500/20 text-blue-300 border border-blue-500/30" },
+            "Romance":    { color: "#a855f7", width: 2.0, dash: "6,4",  badgeClass: "bg-purple-500/20 text-purple-300 border border-purple-500/30" },
+            "Affaire":    { color: "#f59e0b", width: 2.0, dash: "2,4",  badgeClass: "bg-amber-500/20 text-amber-300 border border-amber-500/30" }
+        };
+
+        // Process nodes and calculate degree
+        const nodesMap = new Map();
+        const links = rawEdges.map((edge, idx) => {
+            if (!nodesMap.has(edge.source)) nodesMap.set(edge.source, { id: edge.source, degree: 0 });
+            if (!nodesMap.has(edge.target)) nodesMap.set(edge.target, { id: edge.target, degree: 0 });
+            nodesMap.get(edge.source).degree++;
+            nodesMap.get(edge.target).degree++;
+            return { ...edge, id: `edge-${idx}` };
+        });
+        const nodes = Array.from(nodesMap.values());
+
+        // Helper for node radius based on degree (highlights hubs)
+        function getNodeRadius(degree) {
+            return Math.min(34, 8 + Math.pow(degree, 0.85) * 2.8);
+        }
+
+        // Helper for node color based on degree
+        function getNodeColor(degree) {
+            if (degree >= 10) return "#f43f5e"; // Mega hub (Cabré)
+            if (degree >= 6)  return "#ec4899"; // Major hubs (China, Wanda, Pampita)
+            if (degree >= 3)  return "#6366f1"; // Connectors
+            return "#3f3f46";                   // Leaf / minor nodes
+        }
+
+        // Active filters state
+        const activeFilters = new Set(["Matrimonio", "Pareja", "Romance", "Affaire"]);
+        let selectedEntity = null; // Node or Edge currently selected
+
+        // --- 2. D3.JS SETUP ---
+        const container = document.getElementById("graph-container");
+        let width = container.clientWidth;
+        let height = container.clientHeight;
+
+        const svg = d3.select("#graph-container")
+            .append("svg")
+            .attr("width", "100%")
+            .attr("height", "100%")
+            .on("click", (event) => {
+                // Clear selection if clicking on empty canvas
+                if (event.target.tagName === "svg") {
+                    clearSelection();
+                }
+            });
+
+        // Add subtle radial glow filter for hubs
+        const defs = svg.append("defs");
+        const glowFilter = defs.append("filter")
+            .attr("id", "hub-glow")
+            .attr("x", "-50%").attr("y", "-50%")
+            .attr("width", "200%").attr("height", "200%");
+        glowFilter.append("feGaussianBlur").attr("stdDeviation", "4").attr("result", "coloredBlur");
+        const feMerge = glowFilter.append("feMerge");
+        feMerge.append("feMergeNode").attr("in", "coloredBlur");
+        feMerge.append("feMergeNode").attr("in", "SourceGraphic");
+
+        // Zoomable group
+        const g = svg.append("g");
+
+        const zoom = d3.zoom()
+            .scaleExtent([0.25, 4])
+            .on("zoom", (event) => {
+                g.attr("transform", event.transform);
+            });
+
+        svg.call(zoom);
+
+        // Force Simulation
+        const simulation = d3.forceSimulation(nodes)
+            .force("link", d3.forceLink(links).id(d => d.id).distance(d => {
+                // Slightly longer distance for high-degree hubs to prevent clutter
+                const degSum = d.source.degree + d.target.degree;
+                return Math.min(180, 85 + degSum * 4.5);
+            }))
+            .force("charge", d3.forceManyBody().strength(d => -280 - d.degree * 55))
+            .force("center", d3.forceCenter(width / 2, height / 2))
+            .force("collide", d3.forceCollide().radius(d => getNodeRadius(d.degree) + 22).iterations(2));
+
+        // --- 3. RENDER ELEMENTS ---
+        // Links group
+        const linkGroup = g.append("g").attr("class", "links");
+
+        const linkElements = linkGroup.selectAll("g")
+            .data(links)
+            .enter()
+            .append("g")
+            .attr("class", "link-wrapper");
+
+        // Visible styled line
+        const linkLines = linkElements.append("line")
+            .attr("class", "link")
+            .attr("stroke", d => typeStyles[d.type].color)
+            .attr("stroke-width", d => typeStyles[d.type].width)
+            .attr("stroke-dasharray", d => typeStyles[d.type].dash)
+            .attr("stroke-opacity", 0.78);
+
+        // Invisible wider hit area for easier mouse/touch interaction
+        const linkHitAreas = linkElements.append("line")
+            .attr("class", "link-hit-area")
+            .on("mouseenter", (event, d) => showEdgeTooltip(event, d))
+            .on("mousemove", (event) => moveTooltip(event))
+            .on("mouseleave", () => hideTooltip())
+            .on("click", (event, d) => {
+                event.stopPropagation();
+                selectEdge(d);
+            });
+
+        // Nodes group
+        const nodeGroup = g.append("g").attr("class", "nodes");
+
+        const nodeElements = nodeGroup.selectAll("g")
+            .data(nodes)
+            .enter()
+            .append("g")
+            .attr("class", "node cursor-pointer")
+            .call(d3.drag()
+                .on("start", dragstarted)
+                .on("drag", dragged)
+                .on("end", dragended))
+            .on("mouseenter", (event, d) => {
+                if (!selectedEntity) highlightNeighborhood(d);
+                showNodeTooltip(event, d);
+            })
+            .on("mousemove", (event) => moveTooltip(event))
+            .on("mouseleave", () => {
+                hideTooltip();
+                if (!selectedEntity) clearHighlight();
+            })
+            .on("click", (event, d) => {
+                event.stopPropagation();
+                selectNode(d);
+            });
+
+        nodeElements.append("circle")
+            .attr("r", d => getNodeRadius(d.degree))
+            .attr("fill", d => getNodeColor(d.degree))
+            .attr("stroke", d => d.degree >= 6 ? "#ffffff" : "#a1a1aa")
+            .attr("stroke-width", d => d.degree >= 6 ? 2.5 : 1.5)
+            .style("filter", d => d.degree >= 6 ? "url(#hub-glow)" : "none");
+
+        // Node labels
+        nodeElements.append("text")
+            .text(d => d.id)
+            .attr("dy", d => getNodeRadius(d.degree) + 14)
+            .attr("text-anchor", "middle")
+            .attr("fill", d => d.degree >= 6 ? "#ffffff" : "#e4e4e7")
+            .attr("font-size", d => d.degree >= 10 ? "13px" : d.degree >= 6 ? "12px" : "10.5px")
+            .attr("font-weight", d => d.degree >= 6 ? "700" : "500");
+
+        // Degree counter inside major hubs
+        nodeElements.filter(d => d.degree >= 3)
+            .append("text")
+            .text(d => d.degree)
+            .attr("dy", "0.35em")
+            .attr("text-anchor", "middle")
+            .attr("fill", "#ffffff")
+            .attr("font-size", d => d.degree >= 6 ? "11px" : "9.5px")
+            .attr("font-weight", "700");
+
+        // Simulation Tick
+        simulation.on("tick", () => {
+            linkLines
+                .attr("x1", d => d.source.x)
+                .attr("y1", d => d.source.y)
+                .attr("x2", d => d.target.x)
+                .attr("y2", d => d.target.y);
+
+            linkHitAreas
+                .attr("x1", d => d.source.x)
+                .attr("y1", d => d.source.y)
+                .attr("x2", d => d.target.x)
+                .attr("y2", d => d.target.y);
+
+            nodeElements.attr("transform", d => `translate(${d.x},${d.y})`);
+        });
+
+        // Drag functions
+        function dragstarted(event, d) {
+            if (!event.active) simulation.alphaTarget(0.3).restart();
+            d.fx = d.x;
+            d.fy = d.y;
+        }
+        function dragged(event, d) {
+            d.fx = event.x;
+            d.fy = event.y;
+        }
+        function dragended(event, d) {
+            if (!event.active) simulation.alphaTarget(0);
+            d.fx = null;
+            d.fy = null;
+        }
+
+        // Handle Window Resize
+        window.addEventListener("resize", () => {
+            width = container.clientWidth;
+            height = container.clientHeight;
+            simulation.force("center", d3.forceCenter(width / 2, height / 2));
+            simulation.alpha(0.3).restart();
+        });
+
+        // --- 4. INTERACTIVITY, TOOLTIPS & PANEL ---
+        const tooltip = document.getElementById("tooltip");
+        const detailPanel = document.getElementById("detail-panel");
+        const panelTitle = document.getElementById("panel-title");
+        const panelSubtitle = document.getElementById("panel-subtitle");
+        const panelBadge = document.getElementById("panel-badge");
+        const panelContent = document.getElementById("panel-content");
+
+        function moveTooltip(event) {
+            const x = event.clientX + 14;
+            const y = event.clientY + 14;
+            const maxX = window.innerWidth - tooltip.offsetWidth - 16;
+            const maxY = window.innerHeight - tooltip.offsetHeight - 16;
+            tooltip.style.left = `${Math.min(x, maxX)}px`;
+            tooltip.style.top = `${Math.min(y, maxY)}px`;
+        }
+
+        function showNodeTooltip(event, d) {
+            tooltip.innerHTML = `
+                <div class="font-bold text-white">${d.id}</div>
+                <div class="text-zinc-400 mt-0.5">${d.degree} conexión${d.degree !== 1 ? 'es' : ''} registrada${d.degree !== 1 ? 's' : ''}</div>
+            `;
+            tooltip.classList.remove("hidden");
+            moveTooltip(event);
+        }
+
+        function showEdgeTooltip(event, d) {
+            const style = typeStyles[d.type];
+            tooltip.innerHTML = `
+                <div class="flex items-center gap-1.5 mb-1">
+                    <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold ${style.badgeClass}">${d.type}</span>
+                    <span class="text-zinc-400 text-[10px]">${d.period}</span>
+                </div>
+                <div class="font-semibold text-white">${d.source.id} ↔ ${d.target.id}</div>
+                <div class="text-zinc-300 mt-0.5 text-[11px]">${d.notes}</div>
+            `;
+            tooltip.classList.remove("hidden");
+            moveTooltip(event);
+        }
+
+        function hideTooltip() {
+            tooltip.classList.add("hidden");
+        }
+
+        // Highlight connected nodes & links
+        function highlightNeighborhood(node) {
+            const connectedIds = new Set([node.id]);
+            links.forEach(l => {
+                if (!activeFilters.has(l.type)) return;
+                if (l.source.id === node.id) connectedIds.add(l.target.id);
+                if (l.target.id === node.id) connectedIds.add(l.source.id);
+            });
+
+            nodeElements.classed("dimmed", d => !connectedIds.has(d.id));
+            linkElements.classed("dimmed", l => !activeFilters.has(l.type) || (l.source.id !== node.id && l.target.id !== node.id));
+        }
+
+        function clearHighlight() {
+            nodeElements.classed("dimmed", false);
+            linkElements.classed("dimmed", l => !activeFilters.has(l.type));
+        }
+
+        // Select Node -> Open side panel with list of relationships
+        function selectNode(node) {
+            selectedEntity = { kind: "node", data: node };
+            highlightNeighborhood(node);
+
+            panelBadge.textContent = node.degree >= 6 ? "Hub Principal" : "Persona";
+            panelBadge.className = "inline-block px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider mb-1.5 " +
+                (node.degree >= 6 ? "bg-rose-500/20 text-rose-300 border border-rose-500/30" : "bg-zinc-800 text-zinc-300");
+            panelTitle.textContent = node.id;
+            panelSubtitle.textContent = `${node.degree} relación${node.degree !== 1 ? 'es' : ''} en la red`;
+
+            const relatedEdges = links.filter(l => l.source.id === node.id || l.target.id === node.id);
+
+            let html = `<div class="space-y-2.5">`;
+            relatedEdges.forEach(edge => {
+                const other = edge.source.id === node.id ? edge.target : edge.source;
+                const style = typeStyles[edge.type];
+                html += `
+                    <div class="p-3 rounded-xl bg-zinc-900/90 border border-zinc-800 hover:border-zinc-600 transition-colors cursor-pointer" onclick="focusNodeById('${other.id.replace(/"/g, '&quot;')}')">
+                        <div class="flex items-center justify-between gap-2 mb-1">
+                            <span class="font-semibold text-white text-sm">${other.id}</span>
+                            <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold shrink-0 ${style.badgeClass}">${edge.type}</span>
+                        </div>
+                        <div class="text-[11px] text-zinc-400 font-medium">${edge.period}</div>
+                        <div class="text-xs text-zinc-300 mt-1 leading-relaxed">${edge.notes}</div>
+                    </div>
+                `;
+            });
+            html += `</div>`;
+            panelContent.innerHTML = html;
+            detailPanel.classList.remove("translate-x-[120%]");
+        }
+
+        // Select Edge -> Open side panel with edge details
+        function selectEdge(edge) {
+            selectedEntity = { kind: "edge", data: edge };
+            nodeElements.classed("dimmed", d => d.id !== edge.source.id && d.id !== edge.target.id);
+            linkElements.classed("dimmed", l => l.id !== edge.id);
+
+            const style = typeStyles[edge.type];
+            panelBadge.textContent = edge.type;
+            panelBadge.className = `inline-block px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wider mb-1.5 ${style.badgeClass}`;
+            panelTitle.textContent = `${edge.source.id} ↔ ${edge.target.id}`;
+            panelSubtitle.textContent = `Período: ${edge.period}`;
+
+            panelContent.innerHTML = `
+                <div class="p-4 rounded-xl bg-zinc-900/90 border border-zinc-800 space-y-3">
+                    <div>
+                        <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Detalle del vínculo</div>
+                        <p class="text-sm text-zinc-200 mt-1 leading-relaxed">${edge.notes}</p>
+                    </div>
+                    <div class="pt-3 border-t border-zinc-800 flex flex-col gap-2">
+                        <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Explorar perfiles</div>
+                        <button onclick="focusNodeById('${edge.source.id.replace(/"/g, '&quot;')}')" class="w-full text-left px-3 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-medium transition-colors flex items-center justify-between">
+                            <span>${edge.source.id}</span>
+                            <span class="text-zinc-400">Ver ${edge.source.degree} vínculos →</span>
+                        </button>
+                        <button onclick="focusNodeById('${edge.target.id.replace(/"/g, '&quot;')}')" class="w-full text-left px-3 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-medium transition-colors flex items-center justify-between">
+                            <span>${edge.target.id}</span>
+                            <span class="text-zinc-400">Ver ${edge.target.degree} vínculos →</span>
+                        </button>
+                    </div>
+                </div>
+            `;
+            detailPanel.classList.remove("translate-x-[120%]");
+        }
+
+        function clearSelection() {
+            selectedEntity = null;
+            detailPanel.classList.add("translate-x-[120%]");
+            clearHighlight();
+        }
+
+        document.getElementById("close-panel-btn").addEventListener("click", clearSelection);
+
+        // Focus & zoom smoothly onto a specific node
+        window.focusNodeById = function(nodeId) {
+            const targetNode = nodes.find(n => n.id === nodeId);
+            if (!targetNode) return;
+            selectNode(targetNode);
+            const scale = 1.6;
+            const tx = width / 2 - targetNode.x * scale;
+            const ty = height / 2 - targetNode.y * scale;
+            svg.transition().duration(650).call(zoom.transform, d3.zoomIdentity.translate(tx, ty).scale(scale));
+        };
+
+        // --- 5. LEGEND FILTERING ---
+        document.querySelectorAll(".legend-btn").forEach(btn => {
+            btn.addEventListener("click", () => {
+                const type = btn.getAttribute("data-type");
+                if (activeFilters.has(type)) {
+                    activeFilters.delete(type);
+                    btn.classList.add("opacity-40", "grayscale");
+                } else {
+                    activeFilters.add(type);
+                    btn.classList.remove("opacity-40", "grayscale");
+                }
+                applyFilters();
+            });
+        });
+
+        function applyFilters() {
+            linkElements.style("display", d => activeFilters.has(d.type) ? null : "none");
+            if (selectedEntity && selectedEntity.kind === "node") {
+                highlightNeighborhood(selectedEntity.data);
+            } else {
+                clearHighlight();
+            }
+        }
+
+        // --- 6. RESET VIEW BUTTON ---
+        document.getElementById("reset-view-btn").addEventListener("click", () => {
+            clearSelection();
+            svg.transition().duration(650).call(zoom.transform, d3.zoomIdentity);
+        });
+
+        // --- 7. SEARCH FUNCTIONALITY ---
+        const searchInput = document.getElementById("search-input");
+        const searchResults = document.getElementById("search-results");
+        const clearSearchBtn = document.getElementById("clear-search");
+
+        searchInput.addEventListener("input", () => {
+            const query = searchInput.value.trim().toLowerCase();
+            clearSearchBtn.classList.toggle("hidden", query.length === 0);
+
+            if (!query) {
+                searchResults.classList.add("hidden");
+                return;
+            }
+
+            const matches = nodes
+                .filter(n => n.id.toLowerCase().includes(query))
+                .sort((a, b) => b.degree - a.degree);
+
+            if (matches.length === 0) {
+                searchResults.innerHTML = `<li class="px-3 py-2 text-xs text-zinc-500">No se encontraron resultados</li>`;
+            } else {
+                searchResults.innerHTML = matches.map(n => `
+                    <li class="px-3 py-2 text-xs text-zinc-200 hover:bg-zinc-800 hover:text-white cursor-pointer flex items-center justify-between" data-id="${n.id.replace(/"/g, '&quot;')}">
+                        <span class="font-medium">${n.id}</span>
+                        <span class="text-[10px] text-zinc-400">${n.degree} vínculos</span>
+                    </li>
+                `).join("");
+
+                searchResults.querySelectorAll("li[data-id]").forEach(li => {
+                    li.addEventListener("click", () => {
+                        const id = li.getAttribute("data-id");
+                        searchInput.value = id;
+                        searchResults.classList.add("hidden");
+                        window.focusNodeById(id);
+                    });
+                });
+            }
+            searchResults.classList.remove("hidden");
+        });
+
+        clearSearchBtn.addEventListener("click", () => {
+            searchInput.value = "";
+            clearSearchBtn.classList.add("hidden");
+            searchResults.classList.add("hidden");
+            clearSelection();
+        });
+
+        // Close autocomplete when clicking outside
+        document.addEventListener("click", (e) => {
+            if (!e.target.closest("#search-input") && !e.target.closest("#search-results")) {
+                searchResults.classList.add("hidden");
+            }
+        });
+    </script>
+</body>
+</html>
